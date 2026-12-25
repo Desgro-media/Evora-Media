@@ -1,110 +1,79 @@
 "use client";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { useExperience } from "@/components/providers/Experience";
-import { Close, Expand } from "@/components/ui/icons";
-import { LoopVideo } from "@/components/ui/LoopVideo";
-import { TextReveal } from "@/components/ui/TextReveal";
-import { site } from "@/data/site";
-import { gsap, MQ, useGSAP } from "@/lib/gsap";
+import { Pause, Play } from "@/components/ui/icons";
+import { Lightbox } from "@/components/ui/Lightbox";
+import { Reveal } from "@/components/ui/Motion";
+import { SectionHead } from "@/components/ui/SectionHead";
+import { films } from "@/data/content";
+import { filmSlide } from "@/lib/gallery";
 
-const { word, tags, items } = site.films;
-type Item = (typeof items)[number];
+const slides = films.items.map(filmSlide);
 
-function Lightbox({ item, onClose }: { item: Item | null; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const { setLock } = useExperience();
+/** Silent showreel. Downloads only when it comes near, and plays only while it is on screen. */
+function Showreel() {
+  const video = useRef<HTMLVideoElement>(null);
+  const [wanted, setWanted] = useState(false);
+  const [inView, setInView] = useState(false);
+
   useEffect(() => {
-    const d = ref.current!;
-    if (item && !d.open) d.showModal(); // native focus trap and Esc
-    setLock("lightbox", !!item);
-    return () => setLock("lightbox", false);
-  }, [item, setLock]);
-  return (
-    <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }} data-cursor="dark" aria-label="Project film"
-      className="m-auto w-[min(92vw,130dvh)] bg-transparent text-white">
-      {item && (
-        <>
-          <button type="button" autoFocus onClick={() => ref.current?.close()} className="t-ui ml-auto flex min-h-11 items-center gap-2">Close <Close className="size-5" /></button>
-          <video src={item.video} poster={item.poster} controls autoPlay loop playsInline className="aspect-video w-full bg-black" />
-          <p className="t-ui mt-3">[ {item.meta} ]</p>
-        </>
-      )}
-    </dialog>
-  );
-}
-
-function Stat({ stat }: { stat: Item["stat"] }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const text = String(stat.value);
-  useGSAP(() => {
-    if (typeof stat.value !== "number") return; // text such as a city does not count up
-    const target = stat.value, decimals = String(target).split(".")[1]?.length ?? 0;
-    const mm = gsap.matchMedia();
-    mm.add(MQ.motion, () => {
-      const n = { v: 0 };
-      gsap.to(n, {
-        v: target, duration: 1.6, ease: "power3.out", scrollTrigger: { trigger: ref.current, start: "top 85%", once: true },
-        onStart: () => { ref.current!.textContent = (0).toFixed(decimals); },
-        onUpdate: () => { ref.current!.textContent = n.v.toFixed(decimals); },
-      });
+    setWanted(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.25 });
+    if (video.current) observer.observe(video.current);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (wanted && inView) video.current?.play().catch((error: DOMException) => {
+      // The browser refused autoplay. Quick scrolling also rejects play(), which is harmless.
+      if (error.name === "NotAllowedError") setWanted(false);
     });
-  });
+    else video.current?.pause();
+  }, [wanted, inView]);
+
   return (
-    <div className="md:text-right">
-      <p className="display text-[20vw] !leading-[0.8] whitespace-nowrap text-red md:text-[6.4vw]"><span ref={ref} className="tabular-nums">{text}</span>{stat.suffix}</p>
-      <p className="t-ui mt-3">{stat.label}</p>
+    <div className="relative aspect-video overflow-hidden bg-navy lg:aspect-[21/9]">
+      <Image src={films.reel.poster} alt="" fill sizes="92vw" className="object-cover" />
+      <video ref={video} src={films.reel.src} muted loop playsInline preload="none" aria-label={films.reel.label} className="absolute inset-0 size-full object-cover" />
+      <button
+        type="button"
+        onClick={() => setWanted(!wanted)}
+        aria-label={wanted ? "Pause showreel" : "Play showreel"}
+        className="absolute bottom-3 right-3 inline-flex min-h-11 items-center gap-2 border border-ivory/40 bg-night/75 px-4 text-sm transition-colors duration-300 hover:border-gold hover:text-gold sm:bottom-4 sm:right-4"
+      >
+        {wanted ? "Pause" : "Play"}{wanted ? <Pause /> : <Play />}
+      </button>
     </div>
   );
 }
 
 export function Films() {
-  const root = useRef<HTMLElement>(null);
-  const [open, setOpen] = useState<Item | null>(null);
-
-  useGSAP(() => {
-    const mm = gsap.matchMedia();
-    mm.add({ desktop: MQ.desktop, mobile: MQ.mobile }, (c) => {
-      const mobile = c.conditions!.mobile;
-      gsap.from(".t-tag", { scale: 0, duration: 0.6, stagger: 0.12, delay: 0.5, ease: "back.out(1.5)", scrollTrigger: { trigger: ".t-word", start: "top 75%", once: true } });
-      gsap.utils.toArray<HTMLElement>(".t-float").forEach((el, i) => {
-        gsap.to(el, { y: i % 2 ? 9 : -9, rotation: i % 2 ? 1.5 : -1.5, duration: 1.9 + i * 0.35, repeat: -1, yoyo: true, ease: "power2.inOut", scrollTrigger: { trigger: ".t-word", toggleActions: "play pause resume pause" } });
-      });
-      gsap.utils.toArray<HTMLElement>(".t-card").forEach((el, i) => {
-        gsap.from(el, { ...(mobile ? {} : { filter: "blur(12px)" }), rotation: i % 2 ? 2 : -2, scale: 0.96, opacity: 0, ease: "none", scrollTrigger: { trigger: el.parentElement, start: "top 98%", end: "top 55%", scrub: true } });
-      });
-    });
-  }, { scope: root });
-
-  const spots = ["-top-[34%] left-[6%] -rotate-6 md:top-[2%] md:left-[8%]", "-top-[24%] right-[8%] rotate-3 md:top-[38%] md:right-auto md:left-[46%]", "-bottom-[26%] right-[12%] -rotate-3 md:bottom-[4%] md:right-[7%]"];
+  const [index, setIndex] = useState<number | null>(null);
 
   return (
-    <section ref={root} id="films" data-nav="light" className="overflow-x-clip bg-paper pt-[24vw] pb-[26vw] outline-none md:pt-[9vw] md:pb-[10vw]">
-      <div className="t-word relative">
-        <TextReveal as="h2" className="display text-center text-[23vw] !leading-[0.9] whitespace-nowrap">{word}</TextReveal>
-        {tags.map((t, i) => (
-          <span key={t} aria-hidden className={`absolute ${spots[i]}`}>
-            <span className="t-float block"><span className="t-tag t-ui block rounded-btn bg-red px-3 py-1.5 whitespace-nowrap text-white">{t}</span></span>
-          </span>
-        ))}
+    <section id="films" aria-labelledby="films-title" className="section-y bg-night">
+      <div className="shell">
+        <SectionHead id="films-title" label={films.label} title={films.title}>{films.side}</SectionHead>
+        <Reveal className="mt-12 lg:mt-16"><Showreel /></Reveal>
+        <ul className="mt-8 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          {films.items.map((item, i) => (
+            <li key={item.src}>
+              <Reveal delay={i * 0.08}>
+                <button type="button" aria-haspopup="dialog" onClick={() => setIndex(i)} className="group block w-full text-left">
+                  <span className="relative block aspect-video overflow-hidden bg-navy">
+                    <Image src={item.poster} alt="" fill sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 280px" className="object-cover transition-transform duration-[1.4s] ease-calm group-hover:scale-[1.04]" />
+                    <span className="absolute bottom-0 right-0 flex items-center gap-2 bg-night/85 px-3 py-1.5 text-sm tabular-nums transition-colors duration-300 group-hover:bg-gold group-hover:text-night"><Play />{item.length}</span>
+                  </span>
+                  <span className="sr-only">Watch film: </span>
+                  <span className="mt-4 block text-lg leading-snug">{item.title}</span>
+                  <span className="mt-1 block text-[0.9375rem] text-ivory/75">{item.detail}</span>
+                </button>
+              </Reveal>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="mt-[14vw] flex flex-col gap-6 px-side md:mt-[5vw] md:gap-[1.6vw]">
-        {items.map((it, i) => (
-          <li key={i}>
-            <article className="t-card grid gap-7 border border-dashed border-ink/50 p-[4vw] md:grid-cols-[17vw_1fr_auto] md:items-stretch md:gap-[2.4vw] md:p-[1.6vw]">
-              <button type="button" onClick={() => setOpen(it)} aria-label={`Play film: ${it.text}`} className="group relative aspect-square overflow-hidden bg-ink">
-                <LoopVideo src={it.loop} poster={it.poster} className="size-full object-cover transition-transform duration-700 ease-out3 group-hover:scale-105" />
-                <span className="absolute top-2 right-2 grid size-11 place-items-center rounded-btn bg-ink text-white transition-colors duration-300 group-hover:bg-red"><Expand className="size-5" /></span>
-              </button>
-              <div className="flex flex-col justify-between gap-7">
-                <h3 className="display text-[7.4vw] !leading-[1.05] !tracking-normal md:max-w-[42vw] md:text-[2.5vw]">{it.text}</h3>
-                <p className="t-ui">[ {it.meta} ]</p>
-              </div>
-              <div className="md:self-end"><Stat stat={it.stat} /></div>
-            </article>
-          </li>
-        ))}
-      </ul>
-      <Lightbox item={open} onClose={() => setOpen(null)} />
+
+      <Lightbox slides={slides} index={index} onChange={setIndex} />
     </section>
   );
 }

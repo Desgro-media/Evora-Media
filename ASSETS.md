@@ -1,27 +1,24 @@
-# Evora Events & Media: content and assets
+# Images still needed
 
-Run locally with `npm install`, then `npm run dev`. Production: `npm run build && npm start`.
-All text is in `data/site.ts`. Web versions of the photos and films are in `public/media`.
-The original WhatsApp photos, videos and `logo.jpg` in the project root are unchanged and not served by the site.
+Style: photorealistic exhibition architecture, curved white forms, warm gold LED edge lighting, dark navy hall, glossy floor. No real brand logos. WebP or JPG.
 
-## Still needed
+## Placeholders on the site (1600 x 1000 px, landscape 16:10)
 
-| Item | Size or format | Why |
+| Where | Image | Replace in `data/content.ts` |
 |---|---|---|
-| Logo | SVG, or PNG at least 1000 px wide, transparent | `logo.jpg` is 150 x 150. The site uses the mark cut from a film end card (562 x 322). |
-| Live domain | Text | For social sharing tags: `brand.url` in `data/site.ts` |
-| Social profile links | URLs | Add to `footer.socials`; the list is hidden while empty |
-| Privacy policy and terms | Text | `app/legal/[slug]/page.tsx` still has placeholders |
-| Client quotes (optional) | Quote, name, role, one true figure | The film section can switch to testimonials, see the note in `data/site.ts` |
-| Background sound (optional) | Seamless loop, 20 to 60 s, AAC | `ambient.m4a` is a generated track |
+| Gallery 01 | 3 × 3 m compact booth | `standConcepts` |
+| Gallery 06 | Emerald timber pavilion | `standConcepts` |
+| Gallery 07 | Violet digital stand | `standConcepts` |
+| Gallery 08 | Coral product gallery | `standConcepts` |
+| Gallery 09 | Burgundy hospitality stand | `standConcepts` |
+| Gallery 10 | Teal double-decker | `standConcepts` |
 
-## Would look sharper
+## In use, but worth replacing
 
-| File | Best size | Now |
-|---|---|---|
-| `showreel.mp4` | 1920 x 1080, 8 to 15 s, no logo or captions | Cut from the supplied films |
-| `showreel-mobile.mp4` | 1080 x 1920 | Same, cropped |
-| `gitex-1.jpg` and the GITEX film | 1920 x 1080 | 824 x 463 and 1008 x 576 |
-| Project photos | 1800 x 2400, original files rather than WhatsApp copies | 900 to 1500 px wide |
-
-If you replace a showreel, export its first frame as the matching `-poster.jpg`.
+- Hero (double-decker): taken from the PDF at 1672 x 941. A 2560 x 1440 original will look sharper on large screens.
+- LED screens & AV: a crop of the event stage image. A dedicated LED wall image, 1600 x 1000, would be better.
+- Gallery 04 (large pavilion): the same image as "Sculpted to connect".
+- Gallery 02 and 05 (single-decker, cobalt island): your Aluminum Touch and Hotpack 3D designs. Swap them if you want unbranded concepts.
+- Services 05 (Media & content): a frame from the GITEX film, which is only 1008 x 576.
+- Project photos and films: WhatsApp copies. The camera originals will look sharper.
+- Logo: 1254 x 1254 from the PDF, dark backdrop removed. An SVG is ideal.

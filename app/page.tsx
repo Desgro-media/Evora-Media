@@ -1,36 +1,47 @@
-import { PageShell } from "@/components/providers/Experience";
-import { CameraZoom } from "@/components/sections/CameraZoom";
-import { Footer } from "@/components/sections/Footer";
-import { Hero } from "@/components/sections/Hero";
-import { Loader } from "@/components/sections/Loader";
-import { Nav } from "@/components/sections/Nav";
-import { Projects } from "@/components/sections/Projects";
-import { Quote } from "@/components/sections/Quote";
-import { Services } from "@/components/sections/Services";
-import { Statement } from "@/components/sections/Statement";
+import { PageFrame } from "@/components/layout/PageFrame";
+import { Approach } from "@/components/sections/Approach";
+import { Contact } from "@/components/sections/Contact";
 import { Films } from "@/components/sections/Films";
-import { Ticker } from "@/components/sections/Ticker";
-import { SkipLink } from "@/components/ui/SkipLink";
+import { Glimpse } from "@/components/sections/Glimpse";
+import { Hero } from "@/components/sections/Hero";
+import { Markets } from "@/components/sections/Markets";
+import { Process } from "@/components/sections/Process";
+import { Services } from "@/components/sections/Services";
+import { ServiceStrip } from "@/components/sections/ServiceStrip";
+import { Work } from "@/components/sections/Work";
+import { brand, markets, services } from "@/data/content";
+import { siteUrl } from "@/lib/site";
+
+const organization = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: brand.name,
+  slogan: brand.tagline,
+  description: brand.description,
+  url: siteUrl,
+  logo: `${siteUrl}/images/evora-logo-square.png`,
+  email: brand.email,
+  areaServed: markets.items.map((market) => ({ "@type": "Country", name: market.name })),
+  knowsAbout: services.items.map((service) => service.name),
+  contactPoint: { "@type": "ContactPoint", contactType: "sales", telephone: `+${brand.whatsapp.number}` },
+};
 
 export default function Home() {
   return (
     <>
-      <SkipLink />
-      <Loader />
-      <Nav />
-      <PageShell>
-        <main id="main">
-          <Hero />
-          <Statement />
-          <CameraZoom />
-          <Quote />
-          <Ticker />
-          <Services />
-          <Projects />
-          <Films />
-        </main>
-        <Footer />
-      </PageShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organization).replace(/</g, "\\u003c") }} />
+      <PageFrame>
+        <Hero />
+        <ServiceStrip />
+        <Approach />
+        <Services />
+        <Work />
+        <Glimpse />
+        <Films />
+        <Process />
+        <Markets />
+        <Contact />
+      </PageFrame>
     </>
   );
 }

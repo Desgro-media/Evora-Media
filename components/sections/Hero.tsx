@@ -1,140 +1,155 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useRef } from "react";
-import { useExperience } from "@/components/providers/Experience";
-import { SmartLink } from "@/components/ui/SmartLink";
-import { site } from "@/data/site";
-import { gsap, MQ, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { useInView } from "@/lib/hooks";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { ButtonLink } from "@/components/ui/Actions";
+import { ArrowDown, ArrowUpRight, Pause, Play } from "@/components/ui/icons";
+import { Title } from "@/components/ui/Title";
+import { hero } from "@/data/content";
 
-const { title, intro, video, strip } = site.hero;
+const slides = hero.slides;
 
-/** Rendered twice (white over the video, ink on the page) at the same viewport position. */
-function Title({ as: Tag, className }: { as: "h1" | "p"; className: string }) {
-  return (
-    <Tag aria-hidden={Tag === "p" || undefined} className={`stack display t-h1 px-side pt-[88px] md:pt-[max(84px,6.6vw)] ${className}`}>
-      {title.map((line, i) => (
-        <span key={line} className="word-mask block overflow-hidden">
-          <span className="hero-word block w-fit">{line}{i === title.length - 1 && <span className="stop" aria-hidden />}</span>
-        </span>
-      ))}
-    </Tag>
-  );
-}
-
-function PhotoStrip() {
-  const root = useRef<HTMLUListElement>(null);
-  const visible = useRef(false);
-  useInView(root, (v) => { visible.current = v; });
-
-  useGSAP(() => {
-    const items = gsap.utils.toArray<HTMLElement>("li", root.current);
-    let W = 0, ratio = 1, count = 0, shift = 0;
-    /**
-     * Sizes follow a geometric series, so each photo is a constant factor larger than its left
-     * neighbour. The gap stays in proportion while photos move, and the loop has no visible seam.
-     */
-    const measure = () => {
-      const h = items[0].offsetHeight, w = items[0].offsetWidth;
-      W = root.current!.offsetWidth;
-      const small = 0.25; // 12vh on the left, 48vh on the right
-      ratio = 1 + (w * small * 1.1 * (1 / small - 1)) / W;
-      count = Math.log(1 / small) / Math.log(ratio);
-      items.forEach((el, i) => { el.style.display = i < Math.ceil(count) + 4 ? "" : "none"; });
-      return h;
-    };
-    const place = () => {
-      const n = Math.min(items.length, Math.ceil(count) + 4);
-      for (let i = 0; i < n; i++) {
-        const u = ((((i + shift) % n) + n) % n) - 3;
-        const grow = Math.pow(ratio, u);
-        items[i].style.transform = `translate3d(${((W / 3) * (grow - 1)).toFixed(2)}px,0,0) scale(${(0.25 * grow).toFixed(4)})`;
-      }
-    };
-    measure();
-    place();
-    const mm = gsap.matchMedia();
-    mm.add(MQ.motion, () => {
-      let boost = 0;
-      const st = ScrollTrigger.create({ trigger: root.current, start: "top bottom", end: "bottom top", onUpdate: (s) => { boost = Math.min(5, Math.abs(s.getVelocity()) / 500); } });
-      const tick = (_: number, dt: number) => {
-        if (!visible.current) return;
-        shift += (Math.min(dt, 50) / 1000) * (0.32 + boost);
-        boost *= 0.93;
-        place();
-      };
-      gsap.ticker.add(tick);
-      return () => { gsap.ticker.remove(tick); st.kill(); };
-    });
-    const ro = new ResizeObserver(() => { measure(); place(); });
-    ro.observe(root.current!);
-    return () => ro.disconnect();
-  }, { scope: root });
-
-  // Doubled so wide screens always have enough photos to fill the row
-  return (
-    <ul ref={root} aria-hidden className="absolute inset-x-0 bottom-0 h-[38dvh] overflow-hidden md:h-[48dvh]">
-      {[...strip, ...strip].map((p, i) => (
-        <li key={i} className="absolute bottom-0 left-0 aspect-[3/4] h-full origin-bottom-left will-change-transform">
-          <Image src={p.src} alt="" fill sizes="(min-width:768px) 36dvh, 29dvh" className="object-cover" />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
+/** Opening slideshow. The gold line under the current project is the timer: when it is full, the next one appears. */
 export function Hero() {
-  const { entered } = useExperience();
   const root = useRef<HTMLElement>(null);
-  const vid = useRef<HTMLVideoElement>(null);
-  const inView = useRef(true);
+  const [index, setIndex] = useState(0);
+  const [previous, setPrevious] = useState<number | null>(null);
+  const [mounted, setMounted] = useState(() => new Set([0]));
+  const [choice, setChoice] = useState<boolean>();
+  const [reduced, setReduced] = useState(false);
+  const [inView, setInView] = useState(true);
+  const playing = choice ?? !reduced;
+  const running = playing && inView;
 
-  const sync = () => {
-    const v = vid.current;
-    if (!v) return;
-    if (inView.current && document.documentElement.dataset.entered !== undefined && !matchMedia(MQ.reduced).matches) {
-      if (!v.src) v.src = innerWidth < 768 ? video.mobile : video.desktop;
-      v.play().catch(() => {});
-    } else v.pause();
+  const load = (i: number) => setMounted((seen) => (seen.has(i) ? seen : new Set(seen).add(i)));
+  const show = (i: number) => {
+    if (i === index) return;
+    load(i);
+    setPrevious(index);
+    setIndex(i);
   };
-  useInView(root, (v) => { inView.current = v; sync(); });
-  useEffect(sync, [entered]);
 
-  useGSAP(() => {
-    if (!entered) return;
-    const mm = gsap.matchMedia();
-    mm.add(MQ.motion, () => {
-      root.current!.querySelectorAll("[data-title]").forEach((t) =>
-        gsap.from(t.querySelectorAll(".hero-word"), { yPercent: 115, duration: 1, stagger: 0.09, ease: "power3.out" }));
-      gsap.from(".hero-meta", { y: 24, opacity: 0, duration: 0.9, stagger: 0.08, delay: 0.35, ease: "power3.out" });
-      gsap.to(".hero-dot", { y: 10, duration: 0.8, repeat: -1, yoyo: true, ease: "power2.inOut" });
-    });
-  }, { scope: root, dependencies: [entered] });
+  useEffect(() => {
+    setReduced(matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.2 });
+    if (root.current) observer.observe(root.current);
+    return () => observer.disconnect();
+  }, []);
+
+  // Fetch the next picture shortly after the current one appears, so it is ready in time.
+  useEffect(() => {
+    if (!running) return;
+    const timer = setTimeout(() => load((index + 1) % slides.length), 700);
+    return () => clearTimeout(timer);
+  }, [index, running]);
+
+  const current = slides[index];
+  const caption = (
+    <>
+      <span className="block font-medium">{current.title}</span>
+      <span className="block text-sm text-ivory/75">{current.detail}</span>
+    </>
+  );
 
   return (
-    <section ref={root} id="home" data-nav="light" className="relative h-[200dvh] bg-paper outline-none">
-      {/*
-        The white copy is position:fixed inside a clip-path box. The video's own edge clips it,
-        so the colour change stays on that edge even when mobile scrolls off the main thread.
-      */}
-      <div data-nav="dark" className="absolute inset-x-0 top-0 z-20 h-dvh bg-ink text-white [clip-path:inset(0)]">
-        <picture className="absolute inset-0">
-          <source media="(max-width: 767.98px)" srcSet={video.posterMobile} />
-          <img src={video.poster} alt="" fetchPriority="high" className="size-full object-cover" />
-        </picture>
-        <video ref={vid} muted loop playsInline preload="none" aria-hidden tabIndex={-1} className="absolute inset-0 size-full object-cover" />
-        <div className="absolute inset-0 bg-black/45" />
-        <div data-title className="pointer-events-none fixed inset-x-0 top-0"><Title as="h1" className="" /></div>
-        <div className="absolute inset-x-0 bottom-0 grid grid-cols-[auto_1fr] items-end gap-6 px-side pb-7 md:grid-cols-3 md:pb-[2.4vw]">
-          <SmartLink href="#statement" aria-label="Scroll down" className="hero-meta grid h-14 w-11 place-items-center">
-            <span className="flex h-11 w-6 justify-center rounded-full border border-white pt-2"><span className="hero-dot h-2 w-0.5 bg-white" /></span>
-          </SmartLink>
-          <p className="hero-meta t-ui text-center max-md:order-3 max-md:col-span-2 max-md:text-left">{site.brand.tagline}</p>
-          <p className="hero-meta max-w-[26ch] justify-self-end max-md:text-sm md:max-w-[24vw]">{intro}</p>
+    <section ref={root} id="top" data-hide-float className="relative isolate flex min-h-[min(100svh,54rem)] flex-col overflow-hidden lg:min-h-[clamp(35rem,calc(100svh-4.75rem),58rem)]">
+      <div className="absolute inset-0 -z-10 bg-night">
+        {/* On phones the picture sits in the upper part so the whole stand stays recognisable. */}
+        <div className="absolute inset-x-0 top-0 h-[62%] overflow-hidden lg:h-full">
+          {slides.map((slide, i) => {
+            if (!mounted.has(i)) return null;
+            const active = i === index;
+            // The new picture fades in over the old one, so the hero never dips to black.
+            return (
+              <div key={slide.title} aria-hidden={!active} className={`absolute inset-0 bg-night ${active ? `z-2 opacity-100 ${previous === null ? "" : "transition-opacity duration-1000 ease-calm"}` : i === previous ? "z-1" : "opacity-0"}`}>
+                <div className={`absolute inset-0 ${slide.side ? "hero-side" : ""} ${active || i === previous ? "drift" : ""}`} data-paused={choice === undefined ? undefined : !choice}>
+                  <Image
+                    src={slide.image.src}
+                    alt={slide.image.alt}
+                    fill
+                    sizes={slide.side ? "(max-width: 767px) 130vw, 75vw" : "(max-width: 767px) 130vw, 100vw"}
+                    preload={i === 0}
+                    loading={i === 0 ? undefined : "eager"}
+                    fetchPriority={i === 0 ? "high" : "low"}
+                    style={{ objectPosition: slide.position }}
+                    className="object-cover"
+                  />
+                </div>
+              </div>
+            );
+          })}
+          <div aria-hidden className="absolute inset-0 z-3 bg-linear-to-t from-night via-night/50 via-35% to-transparent lg:hidden" />
+        </div>
+        <div aria-hidden className="absolute inset-0 z-3 hidden bg-linear-to-r from-night via-night/65 via-45% to-night/5 lg:block" />
+        <div aria-hidden className="absolute inset-x-0 bottom-0 z-3 hidden h-2/5 bg-linear-to-t from-night to-transparent lg:block" />
+        <div aria-hidden className="absolute inset-x-0 top-0 z-3 h-40 bg-linear-to-b from-night/85 to-transparent" />
+      </div>
+
+      <div className="shell flex flex-1 flex-col justify-end pb-7 pt-28 lg:justify-center lg:pb-6">
+        <p className="eyebrow flex animate-rise items-center gap-4 text-gold"><span aria-hidden className="h-px w-8 bg-gold" />{hero.label}</p>
+        <Title as="h1" size="hero" lines={hero.title} className="mt-5" />
+        <p className="mt-5 max-w-md animate-rise text-base text-ivory/90 [animation-delay:300ms] sm:text-lg">
+          {hero.text.map((line) => <span key={line} className="block">{line} </span>)}
+        </p>
+        <div className="mt-8 flex animate-rise flex-col gap-x-8 gap-y-2 [animation-delay:400ms] sm:flex-row sm:items-center">
+          <ButtonLink href={hero.cta.href} className="w-full max-sm:gap-3 max-sm:px-4 sm:w-auto">{hero.cta.label}</ButtonLink>
+          <a href={hero.explore.href} className="eyebrow group inline-flex min-h-11 items-center gap-3 transition-colors duration-300 hover:text-gold">
+            {hero.explore.label}
+            <ArrowDown className="size-4 text-gold transition-transform duration-500 ease-calm group-hover:translate-y-1" />
+          </a>
         </div>
       </div>
-      <div data-title className="pointer-events-none sticky top-0 z-10 h-dvh"><Title as="p" className="text-ink" /></div>
-      <div className="absolute inset-x-0 bottom-0 h-dvh"><PhotoStrip /></div>
+
+      <div role="group" aria-label="Project slideshow" className="shell pb-5 lg:pb-7">
+        <div className="flex items-end justify-between gap-6 lg:items-center">
+          <div className="lg:hidden" aria-live={playing ? "off" : "polite"}>
+            {current.href ? <Link href={current.href} className="block">{caption}</Link> : <p>{caption}</p>}
+          </div>
+          <ul className="eyebrow hidden gap-x-3 text-ivory/85 lg:flex">
+            {hero.markets.map((market, i) => <li key={market} className="flex gap-3">{i > 0 && <span aria-hidden>·</span>}{market}</li>)}
+          </ul>
+          <div className="flex items-center gap-7">
+          {current.href && (
+            <Link href={current.href} className="group hidden min-h-11 items-center gap-2 text-[0.9375rem] font-medium transition-colors duration-300 hover:text-gold lg:inline-flex">
+              View this project<ArrowUpRight className="size-4 text-gold transition-transform duration-500 ease-calm group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </Link>
+          )}
+          <button type="button" onClick={() => setChoice(!playing)} aria-label={playing ? "Pause slideshow" : "Play slideshow"} className="inline-flex min-h-11 shrink-0 items-center gap-2 border border-ivory/40 bg-night/60 px-4 text-sm transition-colors duration-300 hover:border-gold hover:text-gold">
+            {playing ? "Pause" : "Play"}{playing ? <Pause /> : <Play />}
+          </button>
+          </div>
+        </div>
+
+        <ol className="mt-1 grid grid-cols-6 gap-x-2 lg:mt-4 lg:gap-x-8">
+          {slides.map((slide, i) => (
+            <li key={slide.title}>
+              <button
+                type="button"
+                onClick={() => show(i)}
+                onPointerEnter={() => load(i)}
+                onFocus={() => load(i)}
+                aria-current={i === index || undefined}
+                className="group flex min-h-11 w-full flex-col justify-start text-left lg:min-h-16"
+              >
+                <span className="relative block h-0.5 bg-ivory/30 transition-colors duration-300 group-hover:bg-ivory/60 max-lg:translate-y-5">
+                  {i === index && (
+                    <span
+                      key={index}
+                      className="hero-timer absolute inset-0 origin-left bg-gold"
+                      style={{ animationPlayState: running ? "running" : "paused" }}
+                      data-still={!playing || undefined}
+                      onAnimationEnd={() => show((index + 1) % slides.length)}
+                    />
+                  )}
+                </span>
+                <span className="sr-only lg:hidden">{slide.title}</span>
+                <span className={`mt-3 hidden text-[0.9375rem] leading-snug transition-colors duration-500 lg:block ${i === index ? "text-ivory" : "text-ivory/70 group-hover:text-ivory"}`}>{slide.title}</span>
+                <span className="mt-0.5 hidden text-[0.8125rem] leading-snug text-ivory/70 xl:block">{slide.detail}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }
