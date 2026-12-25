@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+.env*
+.DS_Store
+
+# Over GitHub's 100 MB file limit; the site uses the web copy in public/media
+WhatsApp Video 2026-12-25 at 11.40.18 (1).mp4
