@@ -1,14 +1,17 @@
-import { Button } from "@/components/ui/Button";
+import { Header } from "@/components/layout/Header";
+import { ButtonLink } from "@/components/ui/Actions";
+import { Title } from "@/components/ui/Title";
 
 export default function NotFound() {
   return (
-    <main data-nav="dark" className="flex min-h-dvh flex-col items-start justify-between bg-ink px-side py-10 text-white">
-      <p className="t-ui">[ Error 404 ]</p>
-      <h1 className="display t-title">Out of frame<span className="stop" aria-hidden /></h1>
-      <div className="flex w-full flex-wrap items-end justify-between gap-8">
-        <p className="max-w-sm">This page does not exist or has moved. The home page still has everything.</p>
-        <Button href="/">Back to home</Button>
-      </div>
-    </main>
+    <>
+      <Header solid />
+      <main id="main" tabIndex={-1} className="shell flex min-h-svh flex-col items-start justify-center py-32">
+        <p className="eyebrow text-gold">Error 404</p>
+        <Title as="h1" lines={["This space is", "still *empty.*"]} className="mt-6" />
+        <p className="mt-6 max-w-md text-ivory/75">The page you are looking for does not exist or has moved.</p>
+        <ButtonLink href="/" className="mt-9">Back to home</ButtonLink>
+      </main>
+    </>
   );
 }
